@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SweetShop.Application.Interfaces;
 using SweetShop.Infrastructure.Data;
-using SweetShop.Infrastructure.Repositories;
 
 namespace SweetShop.Infrastructure;
 
@@ -17,7 +15,7 @@ public static class DependencyInjection
         services.AddDbContext<SweetShopDbContext>(options =>
             options.UseSqlServer(connectionString));
 
-        services.AddScoped<IPersonRepository, PersonRepository>();
+        //services.AddScoped<IPersonRepository, PersonRepository>();
 
         return services;
     }

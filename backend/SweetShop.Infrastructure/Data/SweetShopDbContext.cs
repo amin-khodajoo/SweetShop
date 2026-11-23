@@ -9,17 +9,15 @@ public class SweetShopDbContext : DbContext
     {
     }
 
-    public DbSet<Person> Persons => Set<Person>();
+    public DbSet<User> Users { get; set; }
+    public DbSet<Role> Roles { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<Person>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.FirstName).IsRequired().HasMaxLength(100);
-            entity.Property(e => e.LastName).IsRequired().HasMaxLength(100);
-        });
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(SweetShopDbContext).Assembly
+        );
     }
 }
