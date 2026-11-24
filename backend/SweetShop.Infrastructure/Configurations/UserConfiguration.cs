@@ -2,41 +2,35 @@
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SweetShop.Domain.Entities;
 
-namespace SweetShop.Infrastructure.Configurations;
+namespace SweetShop.Infrastructure.Data.Configurations;
 
 public class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("Users");
-
         builder.HasKey(u => u.Id);
 
         builder.Property(u => u.FirstName)
             .IsRequired()
-            .HasMaxLength(50);
+            .HasMaxLength(100);
 
         builder.Property(u => u.LastName)
             .IsRequired()
-            .HasMaxLength(50);
+            .HasMaxLength(100);
 
-        builder.Property(u => u.Username)
+        builder.Property(u => u.PhoneNumber)
             .IsRequired()
-            .HasMaxLength(50);
+            .HasMaxLength(15);
 
-        builder.HasIndex(u => u.Username)
+        builder.HasIndex(u => u.PhoneNumber)
             .IsUnique();
 
         builder.Property(u => u.PasswordHash)
             .IsRequired()
             .HasMaxLength(500);
 
-        builder.Property(u => u.PhoneNumber)
-            .IsRequired()
-            .HasMaxLength(11);
-
         builder.Property(u => u.IsActive)
-            .HasDefaultValue(true);
+            .IsRequired();
 
         builder.HasOne(u => u.Role)
             .WithMany(r => r.Users)
