@@ -15,8 +15,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         // ─── Database ───────────────────────────────────────────────────────────
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? "Server=localhost,1433;Database=SweetShopDb;User Id=sa;Password=Your_Strong_Password123!;TrustServerCertificate=True;";
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
 
         services.AddDbContext<SweetShopDbContext>(options =>
             options.UseSqlServer(connectionString));

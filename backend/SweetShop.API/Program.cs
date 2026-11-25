@@ -1,4 +1,3 @@
-using SweetShop.Application;
 using SweetShop.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,7 +8,6 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // ─── Clean Architecture layers ───────────────────────────────────────────────
-builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);  // ← شامل JWT + DI
 
 // ─── Build ───────────────────────────────────────────────────────────────────
