@@ -1,25 +1,23 @@
-using Microsoft.EntityFrameworkCore;
 using SweetShop.Application.DTOs.Auth;
+using SweetShop.Application.Interfaces.Repositories;
 using SweetShop.Application.Interfaces.Services;
-using SweetShop.Infrastructure.Data;
 
-namespace SweetShop.Infrastructure.Services;
+namespace SweetShop.Application.Services;
 
 public class UserService : IUserService
 {
-    private readonly SweetShopDbContext _context;
+    private readonly IUserRepository _userRepository;
 
-    public UserService(SweetShopDbContext context)
+    public UserService(IUserRepository userRepository)
     {
-        _context = context;
+        _userRepository = userRepository;
     }
 
     public async Task<List<UserInfoDto>> GetAllUsersAsync()
     {
-        return await _context.Users
-            .AsNoTracking()
-            .Include(u => u.Role)
-            .Where(u => !u.IsDeleted)
+        var users = await _userRepository.GetAllAsync();
+
+        return users
             .Select(u => new UserInfoDto
             {
                 Id = u.Id,
@@ -28,6 +26,6 @@ public class UserService : IUserService
                 PhoneNumber = u.PhoneNumber,
                 Role = u.Role != null ? u.Role.Name : string.Empty
             })
-            .ToListAsync();
+            .ToList();
     }
 }

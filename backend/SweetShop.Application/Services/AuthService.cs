@@ -1,44 +1,51 @@
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SweetShop.Application.DTOs.Auth;
+using SweetShop.Application.Interfaces;
+using SweetShop.Application.Interfaces.Repositories;
 using SweetShop.Application.Interfaces.Services;
+using SweetShop.Application.Options;
 using SweetShop.Domain.Entities;
-using SweetShop.Infrastructure.Data;
-using BCrypt.Net;
-using Microsoft.Extensions.Configuration;
 
-namespace SweetShop.Infrastructure.Services;
+namespace SweetShop.Application.Services;
 
 public class AuthService : IAuthService
 {
-    private readonly SweetShopDbContext _context;
+    private readonly IUserRepository _userRepository;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
-    private readonly IConfiguration _configuration;
+    private readonly AuthTokenOptions _tokenOptions;
 
     public AuthService(
-        SweetShopDbContext context,
+        IUserRepository userRepository,
+        IRoleRepository roleRepository,
+        IRefreshTokenRepository refreshTokenRepository,
+        IUnitOfWork unitOfWork,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
-        IConfiguration configuration)
+        IOptions<AuthTokenOptions> tokenOptions)
     {
-        _context = context;
+        _userRepository = userRepository;
+        _roleRepository = roleRepository;
+        _refreshTokenRepository = refreshTokenRepository;
+        _unitOfWork = unitOfWork;
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
-        _configuration = configuration;
+        _tokenOptions = tokenOptions.Value;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto request)
     {
         // بررسی تکراری نبودن شماره موبایل
-        var existingUser = await _context.Users
-            .FirstOrDefaultAsync(u => u.PhoneNumber == request.PhoneNumber && !u.IsDeleted);
+        var existingUser = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber);
 
         if (existingUser != null)
             throw new InvalidOperationException("کاربری با این شماره موبایل قبلاً ثبت‌نام کرده است.");
 
         // دریافت نقش پیش‌فرض (Customer)
-        var customerRole = await _context.Roles
-            .FirstOrDefaultAsync(r => r.Name == "Customer");
+        var customerRole = await _roleRepository.GetByNameAsync("Customer");
 
         if (customerRole == null)
             throw new InvalidOperationException("نقش پیش‌فرض یافت نشد.");
@@ -51,23 +58,19 @@ public class AuthService : IAuthService
             PasswordHash = _passwordHasher.HashPassword(request.Password),
             IsActive = true,
             RoleId = customerRole.Id,
+            Role = customerRole,
             CreatedAt = DateTime.UtcNow
         };
 
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
-
-        // بارگذاری Role برای تولید توکن
-        await _context.Entry(user).Reference(u => u.Role).LoadAsync();
+        _userRepository.Add(user);
+        await _unitOfWork.SaveChangesAsync();
 
         return await GenerateAuthResponseAsync(user);
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto request)
     {
-        var user = await _context.Users
-            .Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.PhoneNumber == request.PhoneNumber && !u.IsDeleted);
+        var user = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber);
 
         if (user == null || !_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
             throw new UnauthorizedAccessException("شماره موبایل یا رمز عبور اشتباه است.");
@@ -80,14 +83,8 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto> RefreshTokenAsync(RefreshTokenRequestDto request)
     {
-        var storedToken = await _context.RefreshTokens
-            .Include(rt => rt.User)
-            .ThenInclude(u => u.Role)
-            .FirstOrDefaultAsync(rt =>
-                rt.TokenHash == request.RefreshToken &&
-                rt.RevokedAt == null &&
-                rt.ExpiresAt > DateTime.UtcNow &&
-                !rt.IsDeleted);
+        var storedToken = await _refreshTokenRepository.GetValidAsync(
+            request.RefreshToken, DateTime.UtcNow);
 
         if (storedToken == null)
             throw new UnauthorizedAccessException("توکن معتبر نیست یا منقضی شده است.");
@@ -97,31 +94,25 @@ public class AuthService : IAuthService
 
         // ابطال توکن قدیمی
         storedToken.RevokedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync();
 
         return await GenerateAuthResponseAsync(storedToken.User);
     }
 
     public async Task LogoutAsync(string refreshToken)
     {
-        var storedToken = await _context.RefreshTokens
-            .FirstOrDefaultAsync(rt =>
-                rt.TokenHash == refreshToken &&
-                rt.RevokedAt == null &&
-                !rt.IsDeleted);
+        var storedToken = await _refreshTokenRepository.GetActiveAsync(refreshToken);
 
         if (storedToken != null)
         {
             storedToken.RevokedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            await _unitOfWork.SaveChangesAsync();
         }
     }
 
     public async Task<UserInfoDto> GetCurrentUserAsync(int userId)
     {
-        var user = await _context.Users
-            .Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Id == userId && !u.IsDeleted);
+        var user = await _userRepository.GetByIdAsync(userId);
 
         if (user == null)
             throw new KeyNotFoundException("کاربر یافت نشد.");
@@ -143,28 +134,22 @@ public class AuthService : IAuthService
         var accessToken = _jwtService.GenerateAccessToken(user);
         var rawRefreshToken = _jwtService.GenerateRefreshToken();
 
-        var refreshExpirationDays = int.Parse(
-            _configuration["JwtSettings:RefreshTokenExpirationDays"] ?? "7");
-
         var refreshToken = new RefreshToken
         {
             UserId = user.Id,
             TokenHash = rawRefreshToken,   // plain token به عنوان کلید جستجو
-            ExpiresAt = DateTime.UtcNow.AddDays(refreshExpirationDays),
+            ExpiresAt = DateTime.UtcNow.AddDays(_tokenOptions.RefreshTokenExpirationDays),
             CreatedAt = DateTime.UtcNow
         };
 
-        _context.RefreshTokens.Add(refreshToken);
-        await _context.SaveChangesAsync();
-
-        var jwtSettings = _configuration.GetSection("JwtSettings");
-        var expirationMinutes = int.Parse(jwtSettings["AccessTokenExpirationMinutes"] ?? "60");
+        _refreshTokenRepository.Add(refreshToken);
+        await _unitOfWork.SaveChangesAsync();
 
         return new AuthResponseDto
         {
             AccessToken = accessToken,
             RefreshToken = rawRefreshToken,
-            AccessTokenExpiresAt = DateTime.UtcNow.AddMinutes(expirationMinutes)
+            AccessTokenExpiresAt = DateTime.UtcNow.AddMinutes(_tokenOptions.AccessTokenExpirationMinutes)
         };
     }
 }

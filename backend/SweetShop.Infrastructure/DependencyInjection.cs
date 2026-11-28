@@ -3,8 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using SweetShop.Application.Interfaces;
+using SweetShop.Application.Interfaces.Repositories;
 using SweetShop.Application.Interfaces.Services;
+using SweetShop.Application.Options;
 using SweetShop.Infrastructure.Data;
+using SweetShop.Infrastructure.Repositories;
 using SweetShop.Infrastructure.Services;
 using System.Text;
 
@@ -20,11 +24,15 @@ public static class DependencyInjection
         services.AddDbContext<SweetShopDbContext>(options =>
             options.UseSqlServer(connectionString));
 
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<SweetShopDbContext>());
+        services.Configure<AuthTokenOptions>(configuration.GetSection("JwtSettings"));
+
         // ─── Infrastructure Services ─────────────────────────────────────────
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.AddScoped<IJwtService, JwtService>();
-        services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IUserService, UserService>();
 
         // ─── JWT Authentication ──────────────────────────────────────────────
         var jwtSettings = configuration.GetSection("JwtSettings");

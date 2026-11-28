@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using SweetShop.Application.Interfaces;
 using SweetShop.Domain.Entities;
 
 namespace SweetShop.Infrastructure.Data;
 
-public class SweetShopDbContext : DbContext
+public class SweetShopDbContext : DbContext, IUnitOfWork
 {
     public SweetShopDbContext(DbContextOptions<SweetShopDbContext> options) : base(options)
     {

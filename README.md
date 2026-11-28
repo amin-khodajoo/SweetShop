@@ -33,10 +33,12 @@ SweetShop/
 
 The backend follows the **Clean Architecture** pattern:
 
-- **`SweetShop.Domain`**: Contains the core business entities (`Person` entity with `FirstName` and `LastName`).
-- **`SweetShop.Application`**: Defines interfaces and business logic (`IPersonRepository`, `IPersonService`, `PersonService`).
-- **`SweetShop.Infrastructure`**: Implements EF Core data access (`SweetShopDbContext`, `PersonRepository`, SQL Server provider).
+- **`SweetShop.Domain`**: Contains the core entities (`User`, `Role`, `RefreshToken`).
+- **`SweetShop.Application`**: Implements use cases (`AuthService`, `UserService`), maps entities to DTOs, and defines repository, unit-of-work, and technical service interfaces. It has no dependency on EF Core or Infrastructure.
+- **`SweetShop.Infrastructure`**: Implements repositories (`UserRepository`, `RoleRepository`, `RefreshTokenRepository`) using EF Core and SQL Server, plus JWT generation and BCrypt password hashing. `SweetShopDbContext` implements `IUnitOfWork`, so repositories share one scoped context and services explicitly save changes.
 - **`SweetShop.API`**: REST API endpoints, Swagger/OpenAPI setup, dependency injection configuration.
+
+Register application use cases with `AddApplicationServices()` and infrastructure implementations with `AddInfrastructureServices(configuration)` in the API composition root. Authentication token lifetimes are bound from `JwtSettings` to `AuthTokenOptions`.
 
 ### Installed Packages
 
@@ -47,8 +49,12 @@ The backend follows the **Clean Architecture** pattern:
 
 ### API Endpoints
 
-- **`GET /api/Persons`**: Retrieve all person records.
-- **`GET /api/Persons/{id}`**: Retrieve a specific person record by ID.
+- **`POST /api/auth/register`**: Register a customer and issue tokens.
+- **`POST /api/auth/login`**: Sign in and issue tokens.
+- **`POST /api/auth/refresh`**: Rotate a refresh token.
+- **`POST /api/auth/logout`**: Revoke a refresh token.
+- **`GET /api/users`**: Retrieve non-deleted users (requires the `Customer` role).
+- **`GET /api/users/me`**: Retrieve the authenticated user's profile.
 
 ---
 
