@@ -11,10 +11,21 @@ namespace SweetShop.API.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IUserService _userService;
 
-    public UsersController(IAuthService authService)
+    public UsersController(IAuthService authService, IUserService userService)
     {
         _authService = authService;
+        _userService = userService;
+    }
+
+    // GET /api/users
+    [HttpGet]
+    [Authorize(Roles = "Customer")]
+    public async Task<IActionResult> GetAll()
+    {
+        var users = await _userService.GetAllUsersAsync();
+        return Ok(users);
     }
 
     // GET /api/users/me
