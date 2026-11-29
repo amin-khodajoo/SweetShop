@@ -18,6 +18,7 @@ public class AuthService : IAuthService
     private readonly IJwtService _jwtService;
     private readonly AuthTokenOptions _tokenOptions;
 
+    #region [ Ctor ]
     public AuthService(
         IUserRepository userRepository,
         IRoleRepository roleRepository,
@@ -35,16 +36,16 @@ public class AuthService : IAuthService
         _jwtService = jwtService;
         _tokenOptions = tokenOptions.Value;
     }
+    #endregion
 
+    #region [ Register ]
     public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto request)
     {
-        // بررسی تکراری نبودن شماره موبایل
         var existingUser = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber);
 
         if (existingUser != null)
             throw new InvalidOperationException("کاربری با این شماره موبایل قبلاً ثبت‌نام کرده است.");
 
-        // دریافت نقش پیش‌فرض (Customer)
         var customerRole = await _roleRepository.GetByNameAsync("Customer");
 
         if (customerRole == null)
@@ -67,7 +68,9 @@ public class AuthService : IAuthService
 
         return await GenerateAuthResponseAsync(user);
     }
+    #endregion
 
+    #region [ Login ]
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto request)
     {
         var user = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber);
@@ -80,7 +83,9 @@ public class AuthService : IAuthService
 
         return await GenerateAuthResponseAsync(user);
     }
+    #endregion
 
+    #region [ RefreshToken ]
     public async Task<AuthResponseDto> RefreshTokenAsync(RefreshTokenRequestDto request)
     {
         var storedToken = await _refreshTokenRepository.GetValidAsync(
@@ -98,7 +103,9 @@ public class AuthService : IAuthService
 
         return await GenerateAuthResponseAsync(storedToken.User);
     }
+    #endregion
 
+    #region [ Logout ]
     public async Task LogoutAsync(string refreshToken)
     {
         var storedToken = await _refreshTokenRepository.GetActiveAsync(refreshToken);
@@ -109,7 +116,9 @@ public class AuthService : IAuthService
             await _unitOfWork.SaveChangesAsync();
         }
     }
+    #endregion
 
+    #region [ GetCurrentUser ]
     public async Task<UserInfoDto> GetCurrentUserAsync(int userId)
     {
         var user = await _userRepository.GetByIdAsync(userId);
@@ -126,9 +135,10 @@ public class AuthService : IAuthService
             Role = user.Role?.Name ?? string.Empty
         };
     }
+    #endregion
 
     // ─── private helpers ────────────────────────────────────────────────────────
-
+    #region [ GenerateAuthResponse ] 
     private async Task<AuthResponseDto> GenerateAuthResponseAsync(User user)
     {
         var accessToken = _jwtService.GenerateAccessToken(user);
@@ -137,7 +147,7 @@ public class AuthService : IAuthService
         var refreshToken = new RefreshToken
         {
             UserId = user.Id,
-            TokenHash = rawRefreshToken,   // plain token به عنوان کلید جستجو
+            TokenHash = rawRefreshToken,
             ExpiresAt = DateTime.UtcNow.AddDays(_tokenOptions.RefreshTokenExpirationDays),
             CreatedAt = DateTime.UtcNow
         };
@@ -152,4 +162,5 @@ public class AuthService : IAuthService
             AccessTokenExpiresAt = DateTime.UtcNow.AddMinutes(_tokenOptions.AccessTokenExpirationMinutes)
         };
     }
+    #endregion
 }

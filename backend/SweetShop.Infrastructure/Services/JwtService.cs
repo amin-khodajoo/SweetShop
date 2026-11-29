@@ -13,11 +13,14 @@ public class JwtService : IJwtService
 {
     private readonly IConfiguration _configuration;
 
+    #region [ Ctor ]
     public JwtService(IConfiguration configuration)
     {
         _configuration = configuration;
     }
+    #endregion
 
+    #region [ GenerateAccessToken ]
     public string GenerateAccessToken(User user)
     {
         var jwtSettings = _configuration.GetSection("JwtSettings");
@@ -48,7 +51,9 @@ public class JwtService : IJwtService
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
-
+    #endregion
+    
+    #region [ GenerateRefreshToken ]
     public string GenerateRefreshToken()
     {
         var randomBytes = new byte[64];
@@ -56,7 +61,9 @@ public class JwtService : IJwtService
         rng.GetBytes(randomBytes);
         return Convert.ToBase64String(randomBytes);
     }
+    #endregion
 
+    #region [ GetUserIdFromToken ]
     public int? GetUserIdFromToken(string accessToken)
     {
         var jwtSettings = _configuration.GetSection("JwtSettings");
@@ -85,4 +92,5 @@ public class JwtService : IJwtService
             return null;
         }
     }
+    #endregion
 }

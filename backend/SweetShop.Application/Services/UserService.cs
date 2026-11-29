@@ -8,11 +8,14 @@ public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
 
+    #region [ Ctor ]
     public UserService(IUserRepository userRepository)
     {
         _userRepository = userRepository;
     }
+    #endregion
 
+    #region [ GetAllUsers ]
     public async Task<List<UserInfoDto>> GetAllUsersAsync()
     {
         var users = await _userRepository.GetAllAsync();
@@ -28,4 +31,5 @@ public class UserService : IUserService
             })
             .ToList();
     }
+    #endregion
 }

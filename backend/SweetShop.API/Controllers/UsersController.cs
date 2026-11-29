@@ -13,13 +13,15 @@ public class UsersController : ControllerBase
     private readonly IAuthService _authService;
     private readonly IUserService _userService;
 
+    #region [ Ctor ]
     public UsersController(IAuthService authService, IUserService userService)
     {
         _authService = authService;
         _userService = userService;
     }
+    #endregion
 
-    // GET /api/users
+    #region [ GetAll ]
     [HttpGet]
     [Authorize(Roles = "Customer")]
     public async Task<IActionResult> GetAll()
@@ -27,8 +29,9 @@ public class UsersController : ControllerBase
         var users = await _userService.GetAllUsersAsync();
         return Ok(users);
     }
+    #endregion
 
-    // GET /api/users/me
+    #region [ GetMe ]
     [HttpGet("me")]
     public async Task<IActionResult> GetMe()
     {
@@ -47,4 +50,5 @@ public class UsersController : ControllerBase
             return NotFound(new { message = ex.Message });
         }
     }
+    #endregion
 }

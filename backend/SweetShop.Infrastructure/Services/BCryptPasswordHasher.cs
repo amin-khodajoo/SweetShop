@@ -4,13 +4,17 @@ namespace SweetShop.Infrastructure.Services;
 
 public class BCryptPasswordHasher : IPasswordHasher
 {
+    #region [ HashPassword ]
     public string HashPassword(string password)
     {
         return BCrypt.Net.BCrypt.HashPassword(password);
     }
+    #endregion
 
+    #region [ VerifyPassword ]
     public bool VerifyPassword(string password, string passwordHash)
     {
         return BCrypt.Net.BCrypt.Verify(password, passwordHash);
     }
+    #endregion
 }

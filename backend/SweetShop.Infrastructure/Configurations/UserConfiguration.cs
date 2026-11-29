@@ -29,6 +29,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired()
             .HasMaxLength(500);
 
+        builder.Property(u => u.PasswordResetCodeHash).HasMaxLength(64);
+
         builder.Property(u => u.IsActive)
             .IsRequired();
 

@@ -9,11 +9,14 @@ public class RefreshTokenRepository : IRefreshTokenRepository
 {
     private readonly SweetShopDbContext _context;
 
+    #region [ Ctor ]
     public RefreshTokenRepository(SweetShopDbContext context)
     {
         _context = context;
     }
+    #endregion
 
+    #region [ GetValid ]
     public Task<RefreshToken?> GetValidAsync(string token, DateTime utcNow)
     {
         return _context.RefreshTokens
@@ -25,7 +28,9 @@ public class RefreshTokenRepository : IRefreshTokenRepository
                 rt.ExpiresAt > utcNow &&
                 !rt.IsDeleted);
     }
+    #endregion
 
+    #region [ GetActive ]
     public Task<RefreshToken?> GetActiveAsync(string token)
     {
         return _context.RefreshTokens.FirstOrDefaultAsync(rt =>
@@ -33,9 +38,12 @@ public class RefreshTokenRepository : IRefreshTokenRepository
             rt.RevokedAt == null &&
             !rt.IsDeleted);
     }
+    #endregion
 
+    #region [ Add ]
     public void Add(RefreshToken refreshToken)
     {
         _context.RefreshTokens.Add(refreshToken);
     }
+    #endregion
 }

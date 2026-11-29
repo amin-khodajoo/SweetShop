@@ -18,23 +18,31 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
-        // ─── Database ───────────────────────────────────────────────────────────
+        //-----------------------------------------------
+        // Database
+        //-----------------------------------------------
         var connectionString = configuration.GetConnectionString("DefaultConnection");
 
         services.AddDbContext<SweetShopDbContext>(options =>
             options.UseSqlServer(connectionString));
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
+        services.AddScoped<IPasswordResetSender, UnavailablePasswordResetSender>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<SweetShopDbContext>());
         services.Configure<AuthTokenOptions>(configuration.GetSection("JwtSettings"));
 
-        // ─── Infrastructure Services ─────────────────────────────────────────
+        //-----------------------------------------------
+        // Infrastructure Services
+        //-----------------------------------------------
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.AddScoped<IJwtService, JwtService>();
 
-        // ─── JWT Authentication ──────────────────────────────────────────────
+        //-----------------------------------------------
+        // JWT Authentication
+        //-----------------------------------------------
         var jwtSettings = configuration.GetSection("JwtSettings");
         var secretKey = jwtSettings["SecretKey"]!;
 

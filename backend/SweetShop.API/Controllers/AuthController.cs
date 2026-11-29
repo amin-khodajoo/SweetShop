@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SweetShop.Application.DTOs.Auth;
 using SweetShop.Application.Interfaces.Services;
 
@@ -11,13 +12,17 @@ namespace SweetShop.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IPasswordResetService _passwordResetService;
 
-    public AuthController(IAuthService authService)
+    #region [ Ctor ]
+    public AuthController(IAuthService authService, IPasswordResetService passwordResetService)
     {
         _authService = authService;
+        _passwordResetService = passwordResetService;
     }
+    #endregion
 
-    // POST /api/auth/register
+    #region [ Register ]
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequestDto request)
     {
@@ -31,8 +36,9 @@ public class AuthController : ControllerBase
             return Conflict(new { message = ex.Message });
         }
     }
+    #endregion
 
-    // POST /api/auth/login
+    #region [ Login ]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
     {
@@ -46,8 +52,9 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = ex.Message });
         }
     }
+    #endregion
 
-    // POST /api/auth/refresh
+    #region [ Refresh ]
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh([FromBody] RefreshTokenRequestDto request)
     {
@@ -61,12 +68,48 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = ex.Message });
         }
     }
+    #endregion
 
-    // POST /api/auth/logout
+    #region [ ForgotPassword ]
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _passwordResetService.ForgotPasswordAsync(request, cancellationToken);
+            return Ok(new { message = "اگر حساب فعالی با این شماره وجود داشته باشد، پیام بازیابی ارسال خواهد شد." });
+        }
+        catch (InvalidOperationException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "سرویس بازیابی رمز عبور در دسترس نیست." });
+        }
+    }
+    #endregion
+
+    #region [ ResetPassword ]
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var success = await _passwordResetService.ResetPasswordAsync(request, cancellationToken);
+        if (!success)
+            return BadRequest(new { message = "کد بازیابی نامعتبر است یا منقضی شده است." });
+        return NoContent();
+    }
+    #endregion
+
+    #region [ Logout ]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout([FromBody] RefreshTokenRequestDto request)
     {
         await _authService.LogoutAsync(request.RefreshToken);
         return NoContent();
     }
+    #endregion
 }
